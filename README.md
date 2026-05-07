@@ -2,7 +2,7 @@
 
 [![smithery badge](https://smithery.ai/badge/@guangxiangdebizi/PaperMCP)](https://smithery.ai/server/@guangxiangdebizi/PaperMCP)
 
-欢迎使用 **PaperMCP 智能学术论文检索系统**！这是一个基于 Model Context Protocol (MCP) 的高级学术论文搜索服务器，专为研究员和教授设计。通过 **OpenAlex API** 和智能算法，为AI助手提供精准的学术文献检索能力，大幅提升科研效率。
+欢迎使用 **PaperMCP 智能学术论文检索系统**！这是一个基于 Model Context Protocol (MCP) 的高级学术论文搜索服务器，专为研究员和教授设计。通过 **OpenAlex API** 和智能算法，为 AI 助手提供精准的学术文献检索能力，并额外提供论文 PDF 下载能力。
 
 ## 🌟 Features
 
@@ -15,6 +15,15 @@ Search academic papers with flexible filtering options:
 * **Sort Options** - Sort by citation count, publication date, or relevance
 * **Open Access Filter** - Find only freely accessible papers
 
+### 📄 Browser-driven PDF Download
+Download paper PDFs with better compatibility for ACM / Cloudflare-protected websites:
+* **Browser Driver First** - Uses `puppeteer-core` with local Microsoft Edge / Google Chrome
+* **Three-field Input** - `url`, `local_path`, `file_name`
+* **Auto Path Assembly** - Combines local path and file name into the final PDF path
+* **Auto `.pdf` Suffix** - Appends `.pdf` automatically when missing
+* **Better Compatibility** - Uses browser warmup, cookies and browser-context fetch for stricter sites
+* **No HTML Debug File by Default** - Avoids writing debug HTML files to disk
+
 ### 📊 Rich Paper Information
 Get comprehensive details for each paper:
 * **Basic Info** - Title, authors, publication year, document type
@@ -25,27 +34,29 @@ Get comprehensive details for each paper:
 * **Subject Classification** - Topics, subfields, fields, and domains
 * **Open Access Status** - OA status and APC (Article Processing Charge) information
 
-### 🔍 Advanced Filtering
-* **Institution-based Filtering** - Find papers from specific countries' institutions
-* **Temporal Filtering** - Search within specific publication years
-* **Access-based Filtering** - Filter by open access availability
-* **Quality Indicators** - Sort by citation impact or publication date
-
 ### 🤖 MCP Integration
-Seamless integration with MCP-compatible clients (like Claude) for intelligent academic research
+Seamless integration with MCP-compatible clients (like Claude) for intelligent academic research and PDF acquisition.
 
 ## 🚦 Requirements
 
 Before getting started, please ensure you have:
 
-1. **Node.js and npm**:
+1. **Node.js**:
    * Requires Node.js version >= 18
    * Download and install from [nodejs.org](https://nodejs.org/)
 
-2. **Email Address**:
+2. **pnpm**:
+   * This project uses **pnpm** as the package manager
+   * Install via `npm install -g pnpm`
+
+3. **Email Address**:
    * Provide a valid email address for OpenAlex API access
    * OpenAlex requires an email for rate limiting and contact purposes
    * No API key needed - OpenAlex is free to use!
+
+4. **Local Browser**:
+   * Install **Microsoft Edge** or **Google Chrome** locally
+   * `paper_pdf_download` will automatically detect a supported browser on Windows
 
 ## 🛠️ Installation & Setup
 
@@ -67,7 +78,7 @@ npx -y @smithery/cli install @guangxiangdebizi/paper-mcp --client claude
 
 2. **Install dependencies**:
    ```bash
-   npm install
+   pnpm install
    ```
 
 3. **Configure Email Address**:
@@ -80,7 +91,7 @@ npx -y @smithery/cli install @guangxiangdebizi/paper-mcp --client claude
 
 4. **Build the project**:
    ```bash
-   npm run build
+   pnpm run build
    ```
 
 ## 🚀 Running the Server
@@ -111,11 +122,12 @@ Add the following to Claude's configuration file:
 {
   "mcpServers": {
     "paper-search-server": {
-      "url": "http://localhost:3100/sse", // If using Supergateway
+      "url": "http://localhost:3100/sse",
       "type": "sse",
       "disabled": false,
       "autoApprove": [
-        "paper_search"
+        "paper_search",
+        "paper_pdf_download"
       ]
     }
   }
@@ -128,16 +140,39 @@ If using stdio mode directly (without Supergateway), configure as follows:
 {
   "mcpServers": {
     "paper-search-server": {
-      "command": "C:/path/to/PaperMCP/build/index.js", // Modify to actual path
+      "command": "C:/path/to/PaperMCP/build/index.js",
       "type": "stdio",
       "disabled": false,
       "autoApprove": [
-        "paper_search"
+        "paper_search",
+        "paper_pdf_download"
       ]
     }
   }
 }
 ```
+
+## 🧰 Available Tools
+
+### `paper_search`
+Intelligent academic paper retrieval powered by OpenAlex.
+
+### `paper_pdf_download`
+Download a paper PDF to local disk through a browser-driven flow.
+
+**Input parameters**
+
+| Parameter | Type | Description | Example |
+|-----------|------|-------------|---------|
+| `url` | string | Remote PDF URL (required) | `https://dlnext.acm.org/doi/pdf/10.1145/3718735` |
+| `local_path` | string | Local absolute directory path (required) | `E:\\TMP` |
+| `file_name` | string | Output file name; `.pdf` will be appended if missing | `acm-3718735.pdf` |
+
+**Behavior**
+- Final output path is built from `local_path + file_name`
+- If `file_name` does not end with `.pdf`, the server auto-appends it
+- Uses `puppeteer-core` + local Edge/Chrome for higher site compatibility
+- Does not save HTML debug files by default
 
 ## 💡 Usage Examples
 
@@ -150,50 +185,19 @@ You can ask Claude:
 **General Search:**
 > "Search for papers about machine learning published in 2024"
 
-**Country-specific Search:**
-> "Find papers about artificial intelligence from Chinese institutions in 2023"
+### 2. Download a PDF
 
-**Author/Institution Focus:**
-> "Search for papers about LLM from US universities in the last 2 years"
-
-### 2. Advanced Filtering
-
-**Citation-based Search:**
-> "Find the most-cited papers about deep learning from 2022, limited to 20 results"
-
-**Open Access Papers:**
-> "Search for open access papers about natural language processing from 2024"
-
-**Specific Year Range:**
-> "Find papers about computer vision published in 2023, sorted by citation count"
+> "Use `paper_pdf_download` to save `https://dlnext.acm.org/doi/pdf/10.1145/3718735` into `E:\\TMP` with file name `acm-3718735`"
 
 ### 3. Research-focused Queries
 
-**Literature Review:**
 > "Help me find recent papers about transformer architectures for my literature review"
 
-**Trend Analysis:**
-> "Search for papers about quantum computing from different countries to analyze research trends"
-
-**Interdisciplinary Research:**
-> "Find papers that combine AI and biology, focusing on recent publications"
-
-### 4. Complex Research Queries
-
-**Comparative Analysis:**
-> "Compare recent AI research output between China and the US by finding papers from both countries in 2024"
-
-**Field Evolution:**
-> "Show me how research in reinforcement learning has evolved by finding papers from 2020-2024"
-
-**Open Science Focus:**
-> "Find highly-cited open access papers in machine learning to understand accessible research trends"
-
-This will use the `paper_search` tool to retrieve comprehensive academic paper information.
+This server can use `paper_search` to retrieve paper metadata and `paper_pdf_download` to save accessible PDFs locally.
 
 ## 📊 Supported Search Parameters
 
-The PaperMCP server supports the following search parameters:
+The `paper_search` tool supports the following search parameters:
 
 | Parameter | Type | Description | Example |
 |-----------|------|-------------|---------|
@@ -214,17 +218,6 @@ This server uses the **OpenAlex API**, which provides:
 - **Open access information** and APC data
 - **Subject classification** at multiple levels
 - **Institution and country data** for geographic analysis
-
-## 🔮 Future Plans
-
-Future enhancements may include:
-
-1. **Author Search** - Find papers by specific authors
-2. **Institution Search** - Search within specific institutions
-3. **Journal/Venue Filtering** - Filter by publication venue
-4. **Citation Network Analysis** - Explore citation relationships
-5. **Concept-based Search** - Search by research concepts and topics
-6. **Export Functionality** - Export results in various formats (BibTeX, etc.)
 
 ## 📄 License
 

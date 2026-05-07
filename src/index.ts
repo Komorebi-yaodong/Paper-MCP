@@ -6,10 +6,9 @@ import {
   ListToolsRequestSchema,
 } from "@modelcontextprotocol/sdk/types.js";
 
-// ✅ 引入论文搜索工具
+import { paperPdfDownload } from "./tools/paperPdfDownload.js";
 import { paperSearch } from "./tools/paperSearch.js";
 
-// 创建 MCP server
 const server = new Server(
   {
     name: "PaperMCP",
@@ -22,7 +21,6 @@ const server = new Server(
   }
 );
 
-// 🛠️ 工具：列出论文搜索工具
 server.setRequestHandler(ListToolsRequestSchema, async () => {
   return {
     tools: [
@@ -30,12 +28,16 @@ server.setRequestHandler(ListToolsRequestSchema, async () => {
         name: paperSearch.name,
         description: paperSearch.description,
         inputSchema: paperSearch.parameters
+      },
+      {
+        name: paperPdfDownload.name,
+        description: paperPdfDownload.description,
+        inputSchema: paperPdfDownload.parameters
       }
     ]
   };
 });
 
-// 🛠️ 工具：执行工具
 server.setRequestHandler(CallToolRequestSchema, async (request) => {
   switch (request.params.name) {
     case "paper_search": {
@@ -49,18 +51,30 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
       const author_reputation = request.params.arguments?.author_reputation ? String(request.params.arguments.author_reputation) : undefined;
       const num_results = request.params.arguments?.num_results ? Number(request.params.arguments.num_results) : undefined;
       const exclude_keywords = request.params.arguments?.exclude_keywords ? String(request.params.arguments.exclude_keywords) : undefined;
-      
-      return await paperSearch.run({ 
-        query, 
-        research_focus, 
-        academic_level, 
-        time_scope, 
-        field_specificity, 
-        citation_threshold, 
-        include_preprints, 
-        author_reputation, 
-        num_results, 
-        exclude_keywords 
+
+      return await paperSearch.run({
+        query,
+        research_focus,
+        academic_level,
+        time_scope,
+        field_specificity,
+        citation_threshold,
+        include_preprints,
+        author_reputation,
+        num_results,
+        exclude_keywords
+      });
+    }
+
+    case "paper_pdf_download": {
+      const url = String(request.params.arguments?.url ?? "");
+      const local_path = String(request.params.arguments?.local_path ?? "");
+      const file_name = String(request.params.arguments?.file_name ?? "");
+
+      return await paperPdfDownload.run({
+        url,
+        local_path,
+        file_name
       });
     }
 
@@ -69,7 +83,6 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
   }
 });
 
-// 启动 server
 async function main() {
   const transport = new StdioServerTransport();
   await server.connect(transport);
