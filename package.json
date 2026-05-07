@@ -1,6 +1,6 @@
 {
   "name": "@komorebi-yaodong/paper-mcp-server",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "A Model Context Protocol server for academic paper search using OpenAlex API",
   "private": false,
   "type": "module",
