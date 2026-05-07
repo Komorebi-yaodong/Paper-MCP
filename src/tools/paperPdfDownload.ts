@@ -23,6 +23,9 @@ type DownloadResult = {
   browserPath: string;
   referer: string;
   fileNameAdjusted: boolean;
+  retriedWithDownloadParam: boolean;
+  attemptedUrl: string;
+  downloadMethod: "fetch" | "browser-navigation";
 };
 
 type BrowserFetchResult = {
@@ -82,6 +85,12 @@ export const paperPdfDownload = {
       const fileNameAdjustedNote = result.fileNameAdjusted
         ? `\n- 文件名修正: 传入 file_name 未以 .pdf 结尾，已自动保存为 ${normalizedFileName}`
         : "";
+      const retryNote = result.retriedWithDownloadParam
+        ? `\n- 自动重试: 首次 fetch 失败后已追加 download=true，并通过浏览器导航重试成功\n- 重试请求 URL: ${result.attemptedUrl}`
+        : `\n- 请求 URL: ${result.attemptedUrl}`;
+      const downloadMethodNote = result.downloadMethod === "browser-navigation"
+        ? "浏览器导航"
+        : "页面内 fetch";
 
       return {
         content: [{
@@ -93,8 +102,9 @@ export const paperPdfDownload = {
             `- 最终 URL: ${result.finalUrl}\n` +
             `- Referer: ${result.referer}\n` +
             `- 浏览器: ${result.browserPath}\n` +
+            `- 下载方式: ${downloadMethodNote}\n` +
             `- Content-Type: ${result.contentType || "unknown"}\n` +
-            `- 校验方式: ${result.validation}${fileNameAdjustedNote}`
+            `- 校验方式: ${result.validation}${retryNote}${fileNameAdjustedNote}`
         }]
       };
     } catch (error) {
@@ -155,6 +165,17 @@ function buildReferer(pdfUrl: URL): string {
   }
 
   return `${pdfUrl.origin}/`;
+}
+
+
+function buildRetryUrlWithDownloadParam(pdfUrl: URL): URL | null {
+  if (pdfUrl.searchParams.has("download")) {
+    return null;
+  }
+
+  const retryUrl = new URL(pdfUrl.toString());
+  retryUrl.searchParams.set("download", "true");
+  return retryUrl;
 }
 
 function pickBrowserPath(): string {
@@ -222,66 +243,29 @@ async function downloadPdfUsingBrowser(params: {
 
     const cookies = await context.cookies();
     const cookieHeader = cookies.map((cookie) => `${cookie.name}=${cookie.value}`).join("; ");
+    const downloadPayload = await fetchPdfWithRetry({
+      page,
+      pdfUrl,
+      referer,
+      cookieHeader
+    });
 
-    const result = await page.evaluate(
-      async ({ targetUrl, refererValue, cookieHeaderValue }) => {
-        const headers: Record<string, string> = {
-          Accept: "application/pdf,text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-          "Accept-Language": "zh-CN,zh;q=0.9,en;q=0.8",
-          "Upgrade-Insecure-Requests": "1"
-        };
-        if (refererValue) {
-          headers.Referer = refererValue;
-        }
-        if (cookieHeaderValue) {
-          headers.Cookie = cookieHeaderValue;
-        }
-
-        const response = await fetch(targetUrl, {
-          method: "GET",
-          headers,
-          credentials: "include"
-        });
-
-        const contentType = response.headers.get("content-type") || "";
-        const arrayBuffer = await response.arrayBuffer();
-        const data = Array.from(new Uint8Array(arrayBuffer));
-
-        return {
-          status: response.status,
-          finalUrl: response.url,
-          contentType,
-          bytes: data.length,
-          data
-        };
-      },
-      {
-        targetUrl: pdfUrl.toString(),
-        refererValue: referer,
-        cookieHeaderValue: cookieHeader
-      }
-    ) as BrowserFetchResult;
-
-    if (!result) {
-      throw new Error("浏览器下载没有返回结果");
-    }
-
-    const buffer = Buffer.from(result.data);
-    validatePdfResponse(buffer, result.contentType, result.status);
-
-    await writeFile(tempPath, buffer);
+    await writeFile(tempPath, downloadPayload.buffer);
     await rm(finalOutputPath, { force: true });
     await rename(tempPath, finalOutputPath);
 
     return {
       savedPath: finalOutputPath,
-      size: buffer.length,
-      finalUrl: result.finalUrl,
-      contentType: result.contentType,
+      size: downloadPayload.buffer.length,
+      finalUrl: downloadPayload.finalUrl,
+      contentType: downloadPayload.contentType,
       validation: "文件头以 %PDF 开头，且文件大小通过阈值检查",
       browserPath,
       referer,
-      fileNameAdjusted
+      fileNameAdjusted,
+      retriedWithDownloadParam: downloadPayload.retriedWithDownloadParam,
+      attemptedUrl: downloadPayload.attemptedUrl,
+      downloadMethod: downloadPayload.downloadMethod
     };
   } catch (error) {
     await rm(tempPath, { force: true }).catch(() => undefined);
@@ -291,6 +275,149 @@ async function downloadPdfUsingBrowser(params: {
     await context.close();
     await browser.close();
   }
+}
+
+type FetchPdfPayload = {
+  buffer: Buffer;
+  finalUrl: string;
+  contentType: string;
+  attemptedUrl: string;
+  retriedWithDownloadParam: boolean;
+  downloadMethod: "fetch" | "browser-navigation";
+};
+
+async function fetchPdfWithRetry(params: {
+  page: puppeteer.Page;
+  pdfUrl: URL;
+  referer: string;
+  cookieHeader: string;
+}): Promise<FetchPdfPayload> {
+  const { page, pdfUrl, referer, cookieHeader } = params;
+
+  try {
+    return await fetchPdfOnce({
+      page,
+      targetUrl: pdfUrl,
+      referer,
+      cookieHeader,
+      retriedWithDownloadParam: false
+    });
+  } catch (firstError) {
+    const retryUrl = buildRetryUrlWithDownloadParam(pdfUrl);
+    if (!retryUrl) {
+      throw firstError;
+    }
+
+    try {
+      return await fetchPdfByBrowserNavigation({
+        page,
+        targetUrl: retryUrl,
+        retriedWithDownloadParam: true
+      });
+    } catch (retryError) {
+      throw new Error(
+        `首次下载失败（${getErrorMessage(firstError)}）；已自动追加 download=true 重试，但仍失败（${getErrorMessage(retryError)}）`
+      );
+    }
+  }
+}
+
+async function fetchPdfOnce(params: {
+  page: puppeteer.Page;
+  targetUrl: URL;
+  referer: string;
+  cookieHeader: string;
+  retriedWithDownloadParam: boolean;
+}): Promise<FetchPdfPayload> {
+  const { page, targetUrl, referer, cookieHeader, retriedWithDownloadParam } = params;
+  const result = await page.evaluate(
+    async ({ targetUrlValue, refererValue, cookieHeaderValue }) => {
+      const headers: Record<string, string> = {
+        Accept: "application/pdf,text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+        "Accept-Language": "zh-CN,zh;q=0.9,en;q=0.8",
+        "Upgrade-Insecure-Requests": "1"
+      };
+      if (refererValue) {
+        headers.Referer = refererValue;
+      }
+      if (cookieHeaderValue) {
+        headers.Cookie = cookieHeaderValue;
+      }
+
+      const response = await fetch(targetUrlValue, {
+        method: "GET",
+        headers,
+        credentials: "include"
+      });
+
+      const contentType = response.headers.get("content-type") || "";
+      const arrayBuffer = await response.arrayBuffer();
+      const data = Array.from(new Uint8Array(arrayBuffer));
+
+      return {
+        status: response.status,
+        finalUrl: response.url,
+        contentType,
+        bytes: data.length,
+        data
+      };
+    },
+    {
+      targetUrlValue: targetUrl.toString(),
+      refererValue: referer,
+      cookieHeaderValue: cookieHeader
+    }
+  ) as BrowserFetchResult;
+
+  if (!result) {
+    throw new Error("浏览器下载没有返回结果");
+  }
+
+  const buffer = Buffer.from(result.data);
+  validatePdfResponse(buffer, result.contentType, result.status);
+
+  return {
+    buffer,
+    finalUrl: result.finalUrl,
+    contentType: result.contentType,
+    attemptedUrl: targetUrl.toString(),
+    retriedWithDownloadParam,
+    downloadMethod: "fetch"
+  };
+}
+
+
+async function fetchPdfByBrowserNavigation(params: {
+  page: puppeteer.Page;
+  targetUrl: URL;
+  retriedWithDownloadParam: boolean;
+}): Promise<FetchPdfPayload> {
+  const { page, targetUrl, retriedWithDownloadParam } = params;
+  const response = await page.goto(targetUrl.toString(), {
+    waitUntil: "networkidle0",
+    timeout: PDF_DOWNLOAD_TIMEOUT_MS
+  });
+
+  if (!response) {
+    throw new Error("浏览器导航后未拿到响应对象");
+  }
+
+  const buffer = Buffer.from(await response.buffer());
+  const contentType = response.headers()["content-type"] || "";
+  validatePdfResponse(buffer, contentType, response.status());
+
+  return {
+    buffer,
+    finalUrl: response.url(),
+    contentType,
+    attemptedUrl: targetUrl.toString(),
+    retriedWithDownloadParam,
+    downloadMethod: "browser-navigation"
+  };
+}
+
+function getErrorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
 }
 
 function validatePdfResponse(buffer: Buffer, contentType: string, statusCode: number) {
