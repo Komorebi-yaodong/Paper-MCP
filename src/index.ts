@@ -12,7 +12,7 @@ import { paperSearch } from "./tools/paperSearch.js";
 const server = new Server(
   {
     name: "PaperMCP",
-    version: "0.1.0",
+    version: "0.1.2",
   },
   {
     capabilities: {
