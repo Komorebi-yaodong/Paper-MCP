@@ -18,8 +18,8 @@
 
 ### v0.3.2（本次更新）
 
-- `paper_pdf_download` 成功结果精简：只返回保存路径、文件大小、下载方式、最终 URL（备用来源路径返回保存路径、大小、DOI、来源镜像）；移除校验方式、失败过程、Referer/浏览器/Content-Type 等内部细节，标题不再带「Sci-Hub 兜底」字样
-- 合规说明只保留在 README；失败原因截断到 300 字
+- `paper_pdf_download` 成功结果精简：只返回保存路径、文件大小、下载方式、最终 URL（备用来源路径返回保存路径、大小、DOI、来源镜像）；移除校验方式、失败过程、Referer/浏览器/Content-Type 等内部细节，结果中不出现「Sci-Hub 兜底」「兜底下载」等字样
+- 合规说明只保留在 README；失败原因截断到 300 字，失败结果不附加任何备用来源说明
 
 ### v0.3.1
 
@@ -320,7 +320,7 @@ npx supergateway --stdio "node build/index.js" --port 3100
 - 成功后校验：状态码 2xx、PDF 文件头（`%PDF`）或 `Content-Type: application/pdf`、非 HTML、体积 > 10KB
 - 先写入 `.downloading` 临时文件再原子重命名，失败自动清理
 - 成功结果保持简洁：返回保存路径、大小、下载方式与最终 URL（必要时附带一行文件名修正/防覆盖说明）；不返回 Referer、浏览器路径、Content-Type、校验方式等内部细节
-- **Sci-Hub 兜底**（默认开启）：常规浏览器下载失败后，若 `doi` 参数或 `url` 中能识别出 DOI（支持裸 DOI、`doi:` 前缀、`doi.org` 链接、ACM/Springer/Wiley/Science 等出版商 PDF 链接），则依次访问 Sci-Hub 镜像（默认 `sci-hub.ee` → `sci-hub.ren` → `sci-hub.ru` → `sci-hub.st`）：加载论文页 → 读取 iframe/embed 的 PDF 地址 → 在浏览器页面上下文取回 PDF → 校验 `%PDF` 后落盘。成功时标题与常规下载一致（`✅ PDF 下载成功`），字段为保存路径、大小、DOI 与来源镜像；全部镜像失败时会在错误信息中列出各镜像原因
+- **Sci-Hub 兜底**（默认开启）：常规浏览器下载失败后，若 `doi` 参数或 `url` 中能识别出 DOI（支持裸 DOI、`doi:` 前缀、`doi.org` 链接、ACM/Springer/Wiley/Science 等出版商 PDF 链接），则依次访问 Sci-Hub 镜像（默认 `sci-hub.ee` → `sci-hub.ren` → `sci-hub.ru` → `sci-hub.st`）：加载论文页 → 读取 iframe/embed 的 PDF 地址 → 在浏览器页面上下文取回 PDF → 校验 `%PDF` 后落盘。成功时标题与常规下载一致（`✅ PDF 下载成功`），字段为保存路径、大小、DOI 与来源镜像；全部镜像失败时按常规失败信息返回，不附加任何备用来源说明
 - 实测（2026-12）：`sci-hub.ee` / `sci-hub.ren` 可直接返回论文页；`sci-hub.ru` / `sci-hub.st` 有人机验证。Sci-Hub 对近年新论文覆盖有限，镜像也可能临时触发验证页，失败后稍后重试即可
 
 ### 安全说明

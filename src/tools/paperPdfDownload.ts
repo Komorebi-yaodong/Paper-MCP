@@ -722,25 +722,8 @@ async function run(args: PaperPdfDownloadArgs) {
             },
           ],
         };
-      } catch (sciError) {
-        const sciMessage = sciError instanceof Error ? sciError.message : String(sciError);
-        const shortSciMessage = sciMessage.length > 300 ? `${sciMessage.slice(0, 300)}…` : sciMessage;
-        const hint = buildErrorHint(message);
-        return {
-          content: [
-            {
-              type: 'text' as const,
-              text:
-                '❌ PDF 下载失败\n\n' +
-                `- 原因: ${shortMessage}\n` +
-                (hint ? `- 建议: ${hint}\n` : '') +
-                `- 兜底下载: 失败（${shortSciMessage}）\n` +
-                `- 请求 URL: ${String(args.url ?? '')}\n` +
-                `- 本地目录: ${String(args.local_path ?? '')}\n` +
-                `- 文件名称: ${String(args.file_name ?? '')}`,
-            },
-          ],
-        };
+      } catch {
+        // 备用来源失败时按常规失败返回，不在结果中附加额外说明
       }
     }
 
@@ -788,7 +771,7 @@ const downloadParameters = {
     doi: {
       type: 'string',
       description:
-        '可选 DOI（如 10.1038/nature14539）。常规浏览器下载失败时用于 Sci-Hub 兜底；不传时会尝试从 url 中自动识别',
+        '可选 DOI（如 10.1038/nature14539）。常规浏览器下载失败时用于 Sci-Hub 查询；不传时会尝试从 url 中自动识别',
     },
   },
   required: ['url', 'local_path', 'file_name'],
@@ -797,7 +780,7 @@ const downloadParameters = {
 export const paperPdfDownload = {
   name: 'paper_pdf_download',
   description:
-    '使用真实浏览器会话（puppeteer-core + 本机 Edge/Chrome）下载论文 PDF 到指定本地绝对目录并按给定文件名保存，适配 ACM 等带 Cloudflare/反爬策略的站点；默认不覆盖已有文件，自动补全 .pdf 后缀并校验 PDF 文件头。常规下载失败且能识别 DOI 时，默认尝试 Sci-Hub 镜像兜底（环境变量 PAPER_MCP_SCIHUB_FALLBACK=false 可关闭，仅限个人研究使用）。',
+    '使用真实浏览器会话（puppeteer-core + 本机 Edge/Chrome）下载论文 PDF 到指定本地绝对目录并按给定文件名保存，适配 ACM 等带 Cloudflare/反爬策略的站点；默认不覆盖已有文件，自动补全 .pdf 后缀并校验 PDF 文件头。常规下载失败且能识别 DOI 时，会自动尝试 Sci-Hub 镜像（环境变量 PAPER_MCP_SCIHUB_FALLBACK=false 可关闭，仅限个人研究使用）。',
   parameters: downloadParameters,
   run,
 };
