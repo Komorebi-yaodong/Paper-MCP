@@ -2,7 +2,7 @@
 # 参考文档：https://smithery.ai/docs/build/project-config/smithery.yaml
 
 name: "@komorebi-yaodong/paper-mcp-server"   # 服务器唯一标识（与 npm 包名保持一致）
-version: "0.3.1"                             # 版本号
+version: "0.3.2"                             # 版本号
 description: "学术论文检索 + 浏览器驱动 PDF 下载 MCP 服务器（OpenAlex）"
 author:
   name: "Komorebi (maintained from Xingyu_Chen)"

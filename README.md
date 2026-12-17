@@ -2,7 +2,7 @@
 
 > 原项目：[Paper-MCP](https://github.com/guangxiangdebizi/Paper-MCP)
 >
-> 当前发布包：`@komorebi-yaodong/paper-mcp-server`（v0.3.1）
+> 当前发布包：`@komorebi-yaodong/paper-mcp-server`（v0.3.2）
 >
 > 本仓库在原项目基础上做了可发布化、工具增强与正确性修复，重点新增了浏览器驱动的论文 PDF 下载能力，并重构了检索策略与下载链路。
 
@@ -16,7 +16,12 @@
 
 ## 🌟 相对原项目的主要更新
 
-### v0.3.1（本次更新）
+### v0.3.2（本次更新）
+
+- `paper_pdf_download` 成功结果精简：只返回保存路径、文件大小、下载方式、最终 URL（备用来源路径返回保存路径、大小、DOI、来源镜像）；移除校验方式、失败过程、Referer/浏览器/Content-Type 等内部细节，标题不再带「Sci-Hub 兜底」字样
+- 合规说明只保留在 README；失败原因截断到 300 字
+
+### v0.3.1
 
 1. **新增 `OPENALEX_API_KEY` 支持**：通过查询参数 `api_key` 传递（`src/config.ts` 读取环境变量，`applyOpenAlexAuth` 统一追加 `mailto` + `api_key`）。无 key 时按出口 IP 共享每日约 $0.10 的免费预算，高频检索会 429 `Insufficient budget`；配置免费 key 后预算提升 10 倍、每秒上限 30 次。429 错误提示会直接给出该建议。
 2. **PDF 链接按版本择优**：`extractPdfLink` 现在综合 OpenAlex `location.version`（`publishedVersion` > `acceptedVersion` > `submittedVersion`）、来源类型（期刊/会议优先）与是否预印本服务器（arXiv/bioRxiv/medRxiv 等降权）打分，存在正式出版版本时不再优先给出 arXiv 链接；输出会标注 `（正式出版版本 · Nature）` 等版本与来源信息，仅预印本时给出「版本提示」。

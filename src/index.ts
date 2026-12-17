@@ -11,7 +11,7 @@ import { paperPdfDownload } from "./tools/paperPdfDownload.js";
 import { paperSearch } from "./tools/paperSearch.js";
 
 const SERVER_NAME = "PaperMCP";
-const SERVER_VERSION = "0.3.1";
+const SERVER_VERSION = "0.3.2";
 
 const SERVER_INSTRUCTIONS = [
   "PaperMCP 提供两个工具：",
