@@ -1,42 +1,46 @@
 /**
  * 构建辅助脚本
- * 清理构建目录，执行构建并进行必要的后处理
+ * 清理构建目录，执行 TypeScript 构建并做必要后处理。
+ * 说明：本文件是 ESM（package.json 中 "type": "module"），使用 import 而非 require。
  */
 
-const fs = require('fs');
-const path = require('path');
-const { execSync } = require('child_process');
+import fs from 'node:fs';
+import path from 'node:path';
+import { execSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 
-// 确保build目录存在
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
 const buildDir = path.join(__dirname, 'build');
-if (!fs.existsSync(buildDir)) {
-  fs.mkdirSync(buildDir, { recursive: true });
-  console.log('✅ 创建build目录');
-}
 
-// 确保build/services目录存在
-const servicesDir = path.join(buildDir, 'services');
-if (!fs.existsSync(servicesDir)) {
-  fs.mkdirSync(servicesDir, { recursive: true });
-  console.log('✅ 创建build/services目录');
+// 清理并重建 build 目录
+if (fs.existsSync(buildDir)) {
+  fs.rmSync(buildDir, { recursive: true, force: true });
+  console.log('🧹 已清理旧的 build 目录');
 }
+fs.mkdirSync(buildDir, { recursive: true });
+console.log('✅ 已创建 build 目录');
 
 // 执行构建
 try {
-  console.log('🔨 执行npm构建...');
-  execSync('npm run build', { stdio: 'inherit' });
+  console.log('🔨 执行 TypeScript 构建...');
+  execSync('npm run build', { stdio: 'inherit', cwd: __dirname });
   console.log('✅ 构建完成');
 } catch (error) {
-  console.error('❌ 构建失败:', error);
+  console.error('❌ 构建失败:', error instanceof Error ? error.message : String(error));
   process.exit(1);
 }
 
-// 显示Tushare统一配置提醒
-console.log('\n🔔 提醒: Tushare API设置现在统一在 src/config.ts 文件中管理');
-console.log('   如需修改API Token，请编辑该文件后重新运行本脚本\n');
+// 给入口文件加上可执行权限（非 Windows 平台有效）
+const entry = path.join(buildDir, 'index.js');
+if (fs.existsSync(entry)) {
+  try {
+    fs.chmodSync(entry, 0o755);
+  } catch {
+    // Windows 上忽略
+  }
+}
 
-// 完成
-console.log('✨ 全部完成! 现在您可以运行服务器:');
+console.log('\n✨ 全部完成！启动方式：');
 console.log('   node build/index.js');
-console.log('   或');
-console.log('   npx supergateway --stdio "node build/index.js" --port 3100\n'); 
+console.log('   或通过 MCP 客户端以 stdio 方式接入（见 README）\n');

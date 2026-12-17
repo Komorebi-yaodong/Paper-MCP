@@ -1,15 +1,15 @@
 # Smithery configuration file
 # 参考文档：https://smithery.ai/docs/build/project-config/smithery.yaml
 
-name: "@guangxiangdebizi/PaperMCP"        # 服务器唯一标识
-version: "0.1.0"                          # 版本号
-description: "学术论文搜索 MCP 服务器"
+name: "@komorebi-yaodong/paper-mcp-server"   # 服务器唯一标识（与 npm 包名保持一致）
+version: "0.3.1"                             # 版本号
+description: "学术论文检索 + 浏览器驱动 PDF 下载 MCP 服务器（OpenAlex）"
 author:
-  name: "Xingyu_Chen"
-  email: "guangxiangdebizi@gmail.com"
-  url: "https://github.com/guangxiangdebizi"
+  name: "Komorebi (maintained from Xingyu_Chen)"
+  email: "komorebi.zyd@gmail.com"
+  url: "https://github.com/Komorebi-yaodong/Paper-MCP"
 license: "MIT"
-keywords: [paper, research, openalex, mcp-server]
+keywords: [paper, research, openalex, mcp-server, pdf-download]
 
 # 运行时（Node 版本）要求，可选但建议声明
 dependencies:
@@ -18,7 +18,7 @@ dependencies:
 # ---------- 构建配置（可选） ----------
 build:
   dockerfile: Dockerfile          # 相对路径，默认为仓库根下的 Dockerfile
-  dockerBuildPath: "."            # 构建上下文，默认为仓库根
+  dockerBuildPath: "."            # 构建路径，默认为仓库根
 
 # ---------- 启动配置 ----------
 startCommand:
@@ -26,12 +26,16 @@ startCommand:
   # ——配置选项的 JSON Schema——
   configSchema:
     type: object
-    required: ["OPENALEX_EMAIL"]
+    required: []                  # OPENALEX_EMAIL / OPENALEX_API_KEY 均可选
     properties:
       OPENALEX_EMAIL:
         type: string
         title: "OpenAlex API Email"
-        description: "Your email address for OpenAlex API access"
+        description: "OpenAlex polite pool 联系邮箱（可选，建议填写）"
+      OPENALEX_API_KEY:
+        type: string
+        title: "OpenAlex API Key"
+        description: "OpenAlex API Key（可选；免费申请，可提升每日额度并避免 429）"
 
   # ——返回实际启动命令的 JS 函数——
   commandFunction: |-
@@ -40,10 +44,15 @@ startCommand:
       args: ["build/index.js"],
       env: {
         NODE_ENV: "production",
-        OPENALEX_EMAIL: config.OPENALEX_EMAIL
+        ...(config.OPENALEX_EMAIL ? { OPENALEX_EMAIL: config.OPENALEX_EMAIL } : {}),
+        ...(config.OPENALEX_API_KEY ? { OPENALEX_API_KEY: config.OPENALEX_API_KEY } : {})
       }
     })
 
 # ---------- 示例配置，供 UI 展示 ----------
 exampleConfig:
   OPENALEX_EMAIL: "your_email@example.com"
+  OPENALEX_API_KEY: "your_api_key"
+
+# 注意：paper_pdf_download 依赖本机 Edge / Chrome 浏览器；
+# 容器（Docker/Smithery 托管）中默认没有浏览器，该工具不可用，paper_search 不受影响。
