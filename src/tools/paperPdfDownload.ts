@@ -659,22 +659,16 @@ async function run(args: PaperPdfDownloadArgs) {
 
     const notes: string[] = [];
     if (result.fileNameAdjusted) {
-      notes.push(`- 文件名修正: 传入 file_name 未以 .pdf 结尾，已自动补全为 ${normalizedFileName}`);
+      notes.push(`- 文件名修正: 已补全为 ${normalizedFileName}`);
     }
     if (result.renamedFrom) {
-      notes.push(
-        `- 防覆盖: 目标文件已存在，已自动另存为 ${basename(result.savedPath)}（原文件未被修改；如需覆盖请传 overwrite=true）`
-      );
+      notes.push(`- 防覆盖: 已另存为 ${basename(result.savedPath)}`);
     }
     if (result.retriedWithDownloadParam) {
-      notes.push(`- 自动重试: 首次页面内 fetch 失败后已追加 download=true，并通过浏览器导航重试成功`);
-    }
-    const suggestedName = parseContentDispositionFileName(result.contentDisposition);
-    if (suggestedName && suggestedName !== basename(result.savedPath)) {
-      notes.push(`- 服务端建议文件名: ${suggestedName}（仅作参考，未使用）`);
+      notes.push('- 自动重试: 已追加 download=true 并通过浏览器导航重试成功');
     }
 
-    const downloadMethodNote = result.downloadMethod === 'browser-navigation' ? '浏览器导航' : '页面内 fetch';
+    const downloadMethodNote = result.downloadMethod === 'browser-navigation' ? '浏览器导航' : '浏览器页面内 fetch';
     const noteText = notes.length > 0 ? `\n${notes.join('\n')}` : '';
 
     return {
@@ -685,17 +679,14 @@ async function run(args: PaperPdfDownloadArgs) {
             '✅ PDF 下载成功\n\n' +
             `- 保存路径: ${result.savedPath}\n` +
             `- 文件大小: ${result.size} 字节 (${formatBytes(result.size)})\n` +
-            `- 最终 URL: ${result.finalUrl}\n` +
-            `- Referer: ${result.referer}\n` +
-            `- 浏览器: ${result.browserPath}\n` +
             `- 下载方式: ${downloadMethodNote}\n` +
-            `- Content-Type: ${result.contentType || 'unknown'}\n` +
-            `- 校验方式: ${result.validation}${noteText}`,
+            `- 最终 URL: ${result.finalUrl}${noteText}`,
         },
       ],
     };
   } catch (error) {
     const message = error instanceof Error ? error.message : '未知错误';
+    const shortMessage = message.length > 300 ? `${message.slice(0, 300)}…` : message;
 
     // Sci-Hub 兜底：常规浏览器下载失败且能识别 DOI 时尝试
     if (DOWNLOAD_CONFIG.SCIHUB_FALLBACK && outputPath && normalizedFileName && doiCandidate) {
@@ -711,34 +702,29 @@ async function run(args: PaperPdfDownloadArgs) {
 
         const notes: string[] = [];
         if (normalizedFileName !== String(args.file_name ?? '').trim()) {
-          notes.push(`- 文件名修正: 传入 file_name 未以 .pdf 结尾，已自动补全为 ${normalizedFileName}`);
+          notes.push(`- 文件名修正: 已补全为 ${normalizedFileName}`);
         }
         if (renamedFrom) {
-          notes.push(
-            `- 防覆盖: 目标文件已存在，已自动另存为 ${basename(outputPath)}（原文件未被修改；如需覆盖请传 overwrite=true）`
-          );
+          notes.push(`- 防覆盖: 已另存为 ${basename(outputPath)}`);
         }
-        notes.push(`- 常规下载失败原因: ${message.slice(0, 200)}`);
-        notes.push('- 说明: 已通过 Sci-Hub 镜像获取，仅限个人研究使用');
 
         return {
           content: [
             {
               type: 'text' as const,
               text:
-                '✅ PDF 下载成功（Sci-Hub 兜底）\n\n' +
+                '✅ PDF 下载成功\n\n' +
                 `- 保存路径: ${outputPath}\n` +
                 `- 文件大小: ${sci.buffer.length} 字节 (${formatBytes(sci.buffer.length)})\n` +
                 `- DOI: ${sci.doi}\n` +
-                `- Sci-Hub 镜像: ${sci.mirror}\n` +
-                `- PDF 地址: ${sci.pdfUrl}\n` +
-                `- 校验方式: 文件头 %PDF 且体积超过阈值\n` +
-                notes.join('\n'),
+                `- 来源: ${sci.mirror}` +
+                (notes.length > 0 ? `\n${notes.join('\n')}` : ''),
             },
           ],
         };
       } catch (sciError) {
         const sciMessage = sciError instanceof Error ? sciError.message : String(sciError);
+        const shortSciMessage = sciMessage.length > 300 ? `${sciMessage.slice(0, 300)}…` : sciMessage;
         const hint = buildErrorHint(message);
         return {
           content: [
@@ -746,9 +732,9 @@ async function run(args: PaperPdfDownloadArgs) {
               type: 'text' as const,
               text:
                 '❌ PDF 下载失败\n\n' +
-                `- 原因: ${message}\n` +
+                `- 原因: ${shortMessage}\n` +
                 (hint ? `- 建议: ${hint}\n` : '') +
-                `- Sci-Hub 兜底: 失败（${sciMessage}）\n` +
+                `- 兜底下载: 失败（${shortSciMessage}）\n` +
                 `- 请求 URL: ${String(args.url ?? '')}\n` +
                 `- 本地目录: ${String(args.local_path ?? '')}\n` +
                 `- 文件名称: ${String(args.file_name ?? '')}`,
@@ -765,7 +751,7 @@ async function run(args: PaperPdfDownloadArgs) {
           type: 'text' as const,
           text:
             '❌ PDF 下载失败\n\n' +
-            `- 原因: ${message}\n` +
+            `- 原因: ${shortMessage}\n` +
             (hint ? `- 建议: ${hint}\n` : '') +
             `- 请求 URL: ${String(args.url ?? '')}\n` +
             `- 本地目录: ${String(args.local_path ?? '')}\n` +

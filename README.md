@@ -21,7 +21,7 @@
 1. **新增 `OPENALEX_API_KEY` 支持**：通过查询参数 `api_key` 传递（`src/config.ts` 读取环境变量，`applyOpenAlexAuth` 统一追加 `mailto` + `api_key`）。无 key 时按出口 IP 共享每日约 $0.10 的免费预算，高频检索会 429 `Insufficient budget`；配置免费 key 后预算提升 10 倍、每秒上限 30 次。429 错误提示会直接给出该建议。
 2. **PDF 链接按版本择优**：`extractPdfLink` 现在综合 OpenAlex `location.version`（`publishedVersion` > `acceptedVersion` > `submittedVersion`）、来源类型（期刊/会议优先）与是否预印本服务器（arXiv/bioRxiv/medRxiv 等降权）打分，存在正式出版版本时不再优先给出 arXiv 链接；输出会标注 `（正式出版版本 · Nature）` 等版本与来源信息，仅预印本时给出「版本提示」。
 3. 新增 2 条单元测试（共 25 条）。
-4. **`paper_pdf_download` 增加 Sci-Hub 兜底**（默认开启，可用 `PAPER_MCP_SCIHUB_FALLBACK=false` 关闭）：常规浏览器下载失败且能从 `doi` 参数或 `url` 中识别 DOI 时，自动访问 Sci-Hub 镜像（默认 `sci-hub.ee`、`sci-hub.ren` 等），在浏览器页面上下文读取 iframe/embed 中的 PDF 并以 base64 回传、校验 `%PDF` 后落盘。逻辑移植自 `scihub.py`（DOI → 镜像页 → iframe/embed 链接 → PDF）。新增可选参数 `doi`；新增 `tests/scihub.test.mjs`（4 条用例，共 29 条）。仅限个人研究使用，详见「安全说明」。
+4. **`paper_pdf_download` 增加 Sci-Hub 兜底**（默认开启，可用 `PAPER_MCP_SCIHUB_FALLBACK=false` 关闭）：常规浏览器下载失败且能从 `doi` 参数或 `url` 中识别 DOI 时，自动访问 Sci-Hub 镜像（默认 `sci-hub.ee`、`sci-hub.ren` 等），在浏览器页面上下文读取 iframe/embed 中的 PDF 并以 base64 回传、校验 `%PDF` 后落盘。逻辑移植自 `scihub.py`（DOI → 镜像页 → iframe/embed 链接 → PDF）。新增可选参数 `doi`；新增 `tests/scihub.test.mjs`（4 条用例，共 29 条）。仅限个人研究使用，详见「安全说明」。成功结果只返回保存路径、大小、下载方式与最终 URL（备用来源路径返回保存路径、大小、DOI 与来源镜像），不输出校验细节、失败过程或合规说明。
 
 ### v0.3.0
 
@@ -314,8 +314,8 @@ npx supergateway --stdio "node build/index.js" --port 3100
 - 若首次页面内下载失败，自动追加 `download=true` 并改用浏览器导航重试
 - 成功后校验：状态码 2xx、PDF 文件头（`%PDF`）或 `Content-Type: application/pdf`、非 HTML、体积 > 10KB
 - 先写入 `.downloading` 临时文件再原子重命名，失败自动清理
-- 返回保存路径、大小、最终 URL、Referer、浏览器、下载方式、Content-Type、校验方式等
-- **Sci-Hub 兜底**（默认开启）：常规浏览器下载失败后，若 `doi` 参数或 `url` 中能识别出 DOI（支持裸 DOI、`doi:` 前缀、`doi.org` 链接、ACM/Springer/Wiley/Science 等出版商 PDF 链接），则依次访问 Sci-Hub 镜像（默认 `sci-hub.ee` → `sci-hub.ren` → `sci-hub.ru` → `sci-hub.st`）：加载论文页 → 读取 iframe/embed 的 PDF 地址 → 在浏览器页面上下文取回 PDF → 校验 `%PDF` 后落盘。成功时返回「✅ PDF 下载成功（Sci-Hub 兜底）」并注明镜像与 DOI；全部镜像失败时会在错误信息中列出各镜像原因
+- 成功结果保持简洁：返回保存路径、大小、下载方式与最终 URL（必要时附带一行文件名修正/防覆盖说明）；不返回 Referer、浏览器路径、Content-Type、校验方式等内部细节
+- **Sci-Hub 兜底**（默认开启）：常规浏览器下载失败后，若 `doi` 参数或 `url` 中能识别出 DOI（支持裸 DOI、`doi:` 前缀、`doi.org` 链接、ACM/Springer/Wiley/Science 等出版商 PDF 链接），则依次访问 Sci-Hub 镜像（默认 `sci-hub.ee` → `sci-hub.ren` → `sci-hub.ru` → `sci-hub.st`）：加载论文页 → 读取 iframe/embed 的 PDF 地址 → 在浏览器页面上下文取回 PDF → 校验 `%PDF` 后落盘。成功时标题与常规下载一致（`✅ PDF 下载成功`），字段为保存路径、大小、DOI 与来源镜像；全部镜像失败时会在错误信息中列出各镜像原因
 - 实测（2026-12）：`sci-hub.ee` / `sci-hub.ren` 可直接返回论文页；`sci-hub.ru` / `sci-hub.st` 有人机验证。Sci-Hub 对近年新论文覆盖有限，镜像也可能临时触发验证页，失败后稍后重试即可
 
 ### 安全说明
